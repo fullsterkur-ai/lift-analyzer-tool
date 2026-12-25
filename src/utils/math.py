@@ -1,9 +1,11 @@
 import math
+
 import numpy as np
-from scipy.signal import savgol_filter
 from scipy.ndimage import median_filter
+from scipy.signal import savgol_filter
 
 from .point3d import Point3D
+
 
 def get_center(p1, p2):
     return (
@@ -11,6 +13,7 @@ def get_center(p1, p2):
         (p1.y + p2.y) / 2,
         (p1.z + p2.z) / 2,
     )
+
 
 # credits: https://stackoverflow.com/a/19730129
 def get_angle(p1, p2, p3):
@@ -26,6 +29,7 @@ def get_angle(p1, p2, p3):
     res = v1norm.x * v2norm.x + v1norm.y * v2norm.y + v1norm.z * v2norm.z
     return math.degrees(math.acos(res))
 
+
 def _odd_window(window, n):
     window = min(window, n)
     if window % 2 == 0:
@@ -40,8 +44,10 @@ def smooth(values, window=11, poly=3):
         return values
     return savgol_filter(values, window, poly, axis=0)
 
+
 def remove_jitters(coordinates, median_kernel=5):
     return median_filter(coordinates, size=median_kernel, mode="nearest")
+
 
 def get_velocity(y, t, window=31, poly=2):
     n = len(t)
@@ -54,3 +60,28 @@ def get_velocity(y, t, window=31, poly=2):
 
     dt = np.mean(np.diff(t))
     return savgol_filter(y, window, poly, deriv=1, delta=dt)
+
+
+def velocity_ratio(w1, w2, min_w=0.5):
+    """
+    To get the ratio, or how joint angle 1 changes with respect to
+    joint angle 2, we need to get the deriviate of dTheta1/dTheta2
+
+    From the get_velocity function we already have dTheta/dt. Using
+    that and the chain rule, we can derive
+
+    let v1 = dTheta1/dt
+    let v2 = dTheta2/dt
+
+    dTheta1 / dTheta2
+      = dTheta1/dt x dt/dTheta2
+      = dTheta/dt x (1/(dt/dTheta2)) (inverse function theorem)
+      = v1 x (1 / v2)
+      = v1 / v2
+
+    So simply dividing the 2 velocities would do it
+    """
+    w1 = np.asarray(w1, dtype=float)
+    w2 = np.asarray(w2, dtype=float)
+    out = np.full_like(w1, np.nan)  # NaN leaves a gap in the plot
+    return np.divide(w1, w2, out=out, where=np.abs(w2) > min_w)
